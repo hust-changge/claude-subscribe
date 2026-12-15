@@ -5,8 +5,11 @@ import os
 import re
 import subprocess
 import time
+from pathlib import Path
 
-CAGE = "/Applications/Cage.app/Contents/Resources/cage"
+from software import installed
+
+CAGE = str((installed("Cage") or Path("/Applications/Cage.app")) / "Contents/Resources/cage")
 HOME = "https://claude.ai/"
 _PAGE = re.compile(r"https://claude\.ai(?:/(?:new|settings/billing)?)?")
 

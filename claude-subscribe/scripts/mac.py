@@ -2,16 +2,19 @@
 
 import argparse
 import json
-import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-ORCA = os.environ.get("ORCA_CLI_COMMAND") or "orca"
+import software
+
+ORCA = software.orca_cli()
 MANAGER = "com.roxybrowser.app"
 BROWSER = "org.RoxyChrome.RoxyChrome"
 MIRROR = "com.apple.ScreenContinuity"
+ROXY_PATH = str(software.installed("RoxyBrowser") or "/Applications/RoxyBrowser.app")
 PROFILE = Path.home() / ".config/claude-subscribe/profile"
 PAGES = {"mail": "https://mail.proton.me/", "login": "https://claude.ai/login",
          "billing": "https://claude.ai/settings/billing"}
@@ -101,7 +104,7 @@ def roxy_setup(action, override):
     profile = profile_id(override, required=False)
     result = {"profile": profile}
     if action != "check":
-        result["delivery"] = start(MANAGER, "/Applications/RoxyBrowser.app")
+        result["delivery"] = start(MANAGER, ROXY_PATH)
     managers = windows(MANAGER)
     result["manager_visible"] = bool(managers)
     if len(managers) != 1:
@@ -129,7 +132,7 @@ def roxy_setup(action, override):
 
 
 def roxy(profile):
-    delivery = start(MANAGER, "/Applications/RoxyBrowser.app")
+    delivery = start(MANAGER, ROXY_PATH)
     managers = windows(MANAGER)
     if len(managers) != 1:
         raise RuntimeError("select_manager_window")
@@ -185,20 +188,41 @@ def open_page(wid, page):
     return {"navigation_requested": page, "window": wid, "verify_loaded_origin": True}
 
 
+def dispatch(args):
+    if args.action == "ios-download":
+        if args.inspect_only or not software.confirm(
+                "这台 iPhone 未安装 Claude。是否从 App Store 获取 Anthropic 的免费 Claude App？\n不会订阅或付款。"):
+            return {"stopped": "declined"}
+        return {"allow_free_app_store_get": True}
+    if args.action in ("cage", "cage-check"):
+        if args.action == "cage" and not args.pro_verified:
+            raise RuntimeError("verify_pro_first")
+        pending = software.missing("Cage", args.inspect_only)
+    else:
+        if not shutil.which(ORCA):
+            return software.missing("Orca", args.inspect_only) or {"stopped": "orca_cli_unavailable"}
+        if args.action == "iphone":
+            if not software.MIRROR_PATH.is_dir():
+                return {"stopped": "system_mirroring_unavailable"}
+            return run(args)
+        pending = software.missing("RoxyBrowser", args.inspect_only)
+    return pending or run(args)
+
+
 def run(args):
     if args.action in ("check", "roxy-setup", "roxy-ip"):
         result = roxy_setup(args.action, args.profile)
         if args.action == "check":
             perms = computer("permissions")["permissions"]
             result["permissions"] = {p["id"]: p["status"] for p in perms}
-            result["mirror_installed"] = Path("/System/Applications/iPhone Mirroring.app").exists()
+            result["mirror_installed"] = software.MIRROR_PATH.is_dir()
         return result
     if args.action == "roxy":
         return roxy(profile_id(args.profile))
     if args.action in PAGES:
         return open_page(args.window, args.action)
     if args.action == "iphone":
-        delivery = start(MIRROR, "/System/Applications/iPhone Mirroring.app")
+        delivery = start(MIRROR, str(software.MIRROR_PATH))
         return {"delivery": delivery, "mirror_windows": [w["id"] for w in windows(MIRROR)],
                 "verify_phone_screen": True}
     from cage import inspect_cage, open_claude
@@ -212,12 +236,19 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["check", "roxy-setup", "roxy-ip", "roxy", *PAGES,
-                                           "iphone", "cage-check", "cage"])
+                                           "iphone", "ios-download", "cage-check", "cage"])
+    parser.add_argument("--inspect-only", action="store_true", help="仅检查环境，不提示下载")
     parser.add_argument("--profile")
     parser.add_argument("--window")
     parser.add_argument("--pro-verified", action="store_true")
     try:
-        print(json.dumps(run(parser.parse_args()), ensure_ascii=False))
+        args = parser.parse_args()
+        if args.inspect_only and args.action not in ("check", "cage-check"):
+            parser.error("--inspect-only 仅用于 check 和 cage-check")
+        result = dispatch(args)
+        print(json.dumps(result, ensure_ascii=False))
+        if "stopped" in result:
+            sys.exit(1)
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired, KeyError, TypeError) as exc:
         # Never print raw browser output, page contents or subprocess arguments.
         print(json.dumps({"stopped": str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__}))
