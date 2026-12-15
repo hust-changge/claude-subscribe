@@ -1,3 +1,3 @@
 interface:
   display_name: "Claude Pro 自动订阅助手"
-  short_description: "准备 RoxyBrowser 账号和美国静态住宅 IP，通过 iPhone 镜像办理 Claude Pro，付款前暂停"
+  short_description: "用 RoxyChrome 和 iPhone 办理 Claude Pro，含 ROLA 节点配置，付款前暂停"

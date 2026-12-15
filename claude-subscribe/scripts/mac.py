@@ -206,6 +206,11 @@ def open_page(wid, page):
 
 
 def dispatch(args):
+    if args.action == "shadowrocket-redownload":
+        if args.inspect_only or not software.confirm(
+                "是否在 iPhone 上从 App Store 重新下载已购的 Shadowrocket？\n仅限无额外费用的云下载，不会付款或授权 VPN。"):
+            return {"stopped": "declined"}
+        return {"allow_shadowrocket_redownload": True}
     if args.action == "ios-download":
         if args.inspect_only or not software.confirm(
                 "这台 iPhone 未安装 Claude。是否从 App Store 获取 Anthropic 的免费 Claude App？\n不会订阅或付款。"):
@@ -258,7 +263,8 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["check", "roxy-setup", "roxy-ip", "roxy", *PAGES,
-                                           "iphone", "ios-download", "cage-check", "cage"])
+                                           "iphone", "ios-download", "shadowrocket-redownload",
+                                           "cage-check", "cage"])
     parser.add_argument("--inspect-only", action="store_true", help="仅检查环境，不提示下载")
     parser.add_argument("--profile")
     parser.add_argument("--window")

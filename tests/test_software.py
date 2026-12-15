@@ -120,3 +120,14 @@ class SoftwareTests(unittest.TestCase):
         self.assertEqual(mac.dispatch(args), {"stopped": "declined"})
         self.assertEqual(mac.dispatch(args), {"allow_free_app_store_get": True})
         self.request.assert_not_called()
+
+    def test_shadowrocket_consent_only_allows_redownload(self):
+        args = SimpleNamespace(action="shadowrocket-redownload", inspect_only=True)
+        self.assertEqual(mac.dispatch(args), {"stopped": "declined"})
+        self.confirm.assert_not_called()
+        args.inspect_only = False
+        self.confirm.side_effect = [False, True]
+        self.assertEqual(mac.dispatch(args), {"stopped": "declined"})
+        self.assertEqual(mac.dispatch(args), {"allow_shadowrocket_redownload": True})
+        self.assertIn("已购的 Shadowrocket", self.confirm.call_args.args[0])
+        self.request.assert_not_called()
