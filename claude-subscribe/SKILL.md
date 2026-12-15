@@ -45,7 +45,7 @@ description: 在 Mac 上操作 RoxyBrowser、Proton Mail、iPhone 镜像和 Clau
 
 ## iPhone 镜像和 App Store
 
-1. 运行 `python3 -B scripts/mac.py iphone`，绑定 `com.apple.ScreenContinuity` 对应窗口。[镜像](https://support.apple.com/zh-cn/120421)已配对，仍需核实连接后能看到手机界面。使用 ⌘3 打开聚焦，确认搜索框后输入应用名并点准确结果。需要解锁或认证时让本人完成，随后恢复镜像。若画面无法控制，只交接当前手机步骤，Mac 端核验继续。
+1. 运行 `python3 -B scripts/mac.py iphone`，绑定 `com.apple.ScreenContinuity` 对应窗口。遇到 `mirror_locked` 时请本人在 Mac 的「iPhone 镜像」中解锁，iPhone 本身保持锁屏。即便[镜像](https://support.apple.com/zh-cn/120421)已配对，仍需核实连接后能看到手机界面。使用 ⌘3 打开聚焦，确认搜索框后输入应用名并点准确结果。需要认证时让本人完成，随后恢复镜像。若画面无法控制，只交接当前手机步骤，Mac 端核验继续。
 2. 打开 Anthropic 的 Claude App。若未安装，在镜像的 App Store 核对[官方 Claude](https://support.claude.com/en/articles/9266462)的发布者为 Anthropic 且显示免费获取或重新下载。仅此时运行 `python3 -B scripts/mac.py ios-download`。返回 `allow_free_app_store_get` 为真时立即在同一条目点一次免费获取或云下载，等到出现「打开」。若需设备认证交给本人，不代替确认付费。随后用相同的 Proton 邮箱登录。若需邮箱验证，复用上面的邮件流程，这次发起设备是 iPhone。不要选择「通过 Apple 登录」。比较两端 Claude 邮箱，Apple 付款账户邮箱可以不同。发现不一致先暂停购买。
 3. 进入「设置 → 姓名 → 订阅」检查 Claude 订阅。若有近期结算、扣款提示或状态不明，到「App Store → 头像 → App 与购买历史 → [购买历史](https://support.apple.com/zh-cn/guide/iphone/iph4e3e7324f/ios)」只查 Claude。已有、待处理或不明时转核验。只有本人目标账号为 Free 且无有效订阅及待处理订单时，才进入新购。按 [Claude iOS 指引](https://support.claude.com/en/articles/9266495)在侧边栏设置的「Get more Claude → Upgrade」预览 Pro 的币种、实际总额、账期和自动续费条件。先不提交。
 4. 打开 App Store 账户页，检查付款账户及可用余额。余额足够就跳过充值。否则核对[礼品卡适用地区](https://support.apple.com/zh-cn/108285)，导航到[兑换代码](https://support.apple.com/zh-cn/118242)入口，把输入和兑换交给本人。完成后重查余额。未到账、地区不符或提示额外付款方式时不追加购卡、不换卡。
@@ -53,7 +53,8 @@ description: 在 Mac 上操作 RoxyBrowser、Proton Mail、iPhone 镜像和 Clau
 
 ## 核验并进入 Cage
 
-- 先查 iPhone 的订阅状态和续费或到期日。镜像因付款断开时，可在同一付款账户下用 [Mac App Store](https://support.apple.com/zh-cn/118448) 只读核对。查不到不能推断未订阅。
+- 先查 iPhone 的订阅状态和续费或到期日。镜像不可用时，可在同一付款账户下用 [Mac App Store](https://support.apple.com/zh-cn/118448) 只读核对。查不到不能推断未订阅。
+- 仅核验已有账号且网页暂时无法加载时，可在已运行的 Cage「Claude 账号管理」只读查看目标账号的套餐和更新时间。单独报告数据来源。若显示 Pro 就暂停购买，仍需分别核对 Apple 续费状态与 Claude 网页登录状态。
 - 刷新原 Claude 窗口，必要时运行 `python3 -B scripts/mac.py billing --window 窗口ID`。核对目标邮箱和**当前套餐**，出现 Pro 广告或升级按钮不算开通。若状态未同步，最多等 90 秒再复查一次。分别报告 Apple 订单与 Claude 权益，未查到的明确标为待核实。
 - 两端 Claude 邮箱不一致时保留两个会话，暂停切换、恢复购买及进入 Cage，先请用户确认目标账号。已扣款仍为 Free 时核对登录方式和订单。账号一致且有「恢复购买」时只尝试一次，若会付费就停。订单待处理先等待，仍异常按[账单帮助](https://support.claude.com/en/articles/8325618)处理，不再购买。
 - 完整流程在核实 Pro 后继续执行。运行 `python3 -B scripts/mac.py cage-check`。复用 [Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) 已有实例和[中转 → 最终出口](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/guide/network.md)的链式代理。若未运行则后台启动已安装的 Cage 再检查。暂停、锁定、链路不明时保留原配置，不清空代理、不改系统网络、不重建实例。

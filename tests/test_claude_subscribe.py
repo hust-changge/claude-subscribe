@@ -46,12 +46,23 @@ class DesktopTests(unittest.TestCase):
     @patch("mac.computer")
     def test_proxy_navigation_only(self, computer):
         tree = self.workspace + self.proxy + "15 button 购买\n16 button 立即支付\n17 button 自动续费"
+        inventory = self.workspace + "91 列标题 出口 IP\n92 列标题 到期时间\n93 列标题 已关联窗口"
         computer.side_effect = [{"windows": [self.manager]}, {"windows": [self.manager]},
-                                self.screen(tree), {}]
+                                self.screen(tree), {}, {}, self.screen(inventory)]
         result = mac.roxy_setup("roxy-ip", "ABC-1")
-        self.assertEqual(result["navigation_requested"], "proxy_inventory")
-        computer.assert_called_with("click", "--app", mac.MANAGER, "--window-id", "12",
-                                    "--element-index", "14")
+        self.assertTrue(result["proxy_inventory_visible"])
+        clicks = [c.args for c in computer.call_args_list if c.args[0] == "click"]
+        self.assertEqual(clicks, [("click", "--app", mac.MANAGER, "--window-id", "12",
+                                   "--element-index", "14")])
+
+    @patch("mac.computer")
+    def test_proxy_click_that_does_not_navigate(self, computer):
+        screen = self.screen(self.workspace + self.proxy + row(3))
+        computer.side_effect = [{"windows": [self.manager]}, {"windows": [self.manager]},
+                                screen, {}, RuntimeError("wait_timeout"), screen]
+        with self.assertRaisesRegex(RuntimeError, "proxy_navigation_unconfirmed"):
+            mac.roxy_setup("roxy-ip", "ABC-3")
+        self.assertEqual(sum(c.args[0] == "click" for c in computer.call_args_list), 1)
 
     @patch("mac.computer")
     def test_ambiguous_or_untrusted_proxy_link(self, computer):
@@ -110,7 +121,8 @@ class DesktopTests(unittest.TestCase):
         win = {"id": 8, "title": "New Tab", "app": {"bundleId": mac.BROWSER}}
         state = {"window": win, "app": win["app"], "focusedElementId": 7,
                  "treeText": "7 text field Address and search bar"}
-        filled = dict(state, treeText=state["treeText"] + " " + mac.PAGES["billing"])
+        filled = dict(state, treeText=state["treeText"] + ", Value: " + mac.PAGES["billing"]
+                      + ", Placeholder: Search or type a URL")
         computer.side_effect = [{"windows": [win]}, {}, {"snapshot": state}, {}, {"snapshot": filled}, {}]
         mac.open_page("8", "billing")
         writes = [c.args for c in computer.call_args_list if c.args[0] == "set-value"]
@@ -123,7 +135,8 @@ class DesktopTests(unittest.TestCase):
         win = {"id": 8, "title": "新标签页", "app": {"bundleId": mac.BROWSER}}
         state = {"window": win, "app": win["app"], "focusedElementId": 7,
                  "treeText": "7 text field 地址栏和搜索栏"}
-        filled = dict(state, treeText=state["treeText"] + " " + mac.PAGES["login"] + "?next=other")
+        filled = dict(state, treeText=state["treeText"] + ", Value: " + mac.PAGES["login"]
+                      + "?next=other, Placeholder: Search")
         computer.side_effect = [{"windows": [win]}, {}, {"snapshot": state}, {}, {"snapshot": filled}]
         with self.assertRaisesRegex(RuntimeError, "check_address_bar"):
             mac.open_page("8", "login")
@@ -131,9 +144,15 @@ class DesktopTests(unittest.TestCase):
 
     @patch("mac.computer")
     def test_mirror_reuse(self, computer):
-        computer.return_value = {"windows": [{"app": {"bundleId": mac.MIRROR}, "id": 9}]}
-        self.assertEqual(mac.run(SimpleNamespace(action="iphone"))["mirror_windows"], [9])
-        self.assertTrue(all(c.args[0] == "list-windows" for c in computer.call_args_list))
+        win = {"app": {"bundleId": mac.MIRROR}, "id": 9}
+        for text, locked in (("No elements match 已锁定", False), ("3 text iPhone镜像已锁定", True)):
+            screen = {"window": win, "app": win["app"], "treeText": text}
+            computer.side_effect = [{"windows": [win]}, {"windows": [win]}, {"snapshot": screen}]
+            result = mac.run(SimpleNamespace(action="iphone"))
+            self.assertEqual(result["mirror_windows"], [9])
+            self.assertEqual(result.get("stopped"), "mirror_locked" if locked else None)
+            self.assertEqual(bool(result.get("verify_phone_screen")), not locked)
+        self.assertTrue(all(c.args[0] in ("list-windows", "get-app-state") for c in computer.call_args_list))
 
 
 class CageTests(unittest.TestCase):

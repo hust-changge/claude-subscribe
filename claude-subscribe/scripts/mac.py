@@ -74,6 +74,11 @@ def proxy_link(state):
     return None
 
 
+def proxy_inventory(state):
+    return all("列标题 " + label in state["treeText"]
+               for label in ("出口 IP", "到期时间", "已关联窗口"))
+
+
 def profile_button(state, profile):
     # An AX index is safe only in the matching row of this fresh snapshot.
     if state.get("truncation", {}).get("truncated"):
@@ -119,10 +124,20 @@ def roxy_setup(action, override):
     link = proxy_link(state)
     result["proxy_link"] = bool(link)
     if action == "roxy-ip":
+        if proxy_inventory(state):
+            return dict(result, proxy_inventory_visible=True)
         if not link or state.get("truncation", {}).get("truncated"):
             raise RuntimeError("inspect_proxy_navigation")
         computer("click", "--app", MANAGER, "--window-id", str(wid), "--element-index", link)
-        result["navigation_requested"] = "proxy_inventory"
+        try:
+            computer("wait", "--app", MANAGER, "--window-id", str(wid),
+                     "--text", "已关联窗口", "--timeout", "4000")
+        except RuntimeError as exc:
+            if str(exc) != "wait_timeout":
+                raise
+        if not proxy_inventory(snapshot(MANAGER, wid)):
+            raise RuntimeError("proxy_navigation_unconfirmed")
+        result["proxy_inventory_visible"] = True
     elif profile:
         try:
             result["open_button"] = bool(profile_button(state, profile))
@@ -182,7 +197,9 @@ def open_page(wid, page):
         raise RuntimeError("inspect_new_tab")
     computer("set-value", *target, "--element-index", focus, "--value", PAGES[page])
     current, line = new_address(wid)
-    if current != focus or re.findall(r"""https?://[^\s"']+""", line) != [PAGES[page]]:
+    # Orca appends the Chromium placeholder after the address value.
+    value = line.partition(", Value: ")[2].partition(", Placeholder: ")[0]
+    if current != focus or value != PAGES[page]:
         raise RuntimeError("check_address_bar")
     computer("press-key", *target, "--key", "Return")
     return {"navigation_requested": page, "window": wid, "verify_loaded_origin": True}
@@ -223,8 +240,13 @@ def run(args):
         return open_page(args.window, args.action)
     if args.action == "iphone":
         delivery = start(MIRROR, str(software.MIRROR_PATH))
-        return {"delivery": delivery, "mirror_windows": [w["id"] for w in windows(MIRROR)],
-                "verify_phone_screen": True}
+        ids = [w["id"] for w in windows(MIRROR)]
+        result = {"delivery": delivery, "mirror_windows": ids}
+        if len(ids) == 1:
+            tree = snapshot(MIRROR, ids[0], "--query", "已锁定")["treeText"]
+            if re.search(r"(?m)^\s*\d+ text iPhone\s*镜像\s*已锁定\s*$", tree):
+                return dict(result, stopped="mirror_locked")
+        return dict(result, verify_phone_screen=True)
     from cage import inspect_cage, open_claude
     if args.action == "cage-check":
         return inspect_cage()
